@@ -519,14 +519,20 @@
         }
 
         function fuzzySearchMatch(item, query) {
-            const haystack = normalizeSearchText([item.model, item.brand, item.quality].join(' '));
+            // Buscar en todos los identificadores del repuesto, no solo en el nombre visible.
+            const haystack = normalizeSearchText([
+                item.brand, item.model, item.quality, item.sourceDescription, item.groupKey
+            ].join(' '));
             const queryText = normalizeSearchText(query);
             if (!queryText) return true;
-            if (haystack.includes(queryText)) return true;
 
-            const words = haystack.split(/\\s+/).filter(Boolean);
-            const queryWords = queryText.split(/\\s+/).filter(Boolean);
+            const words = [...new Set(haystack.split(/\s+/).filter(Boolean))];
+            const queryWords = queryText.split(/\s+/).filter(Boolean);
+
+            // Cada palabra puede coincidir con un campo distinto: "Infinix" + "Hot".
             return queryWords.every(term => words.some(word =>
+                word === term ||
+                word.startsWith(term) ||
                 word.includes(term) ||
                 (term.length >= 4 && word.length >= 4 && editDistanceAtMostOne(term, word))
             ));
@@ -539,7 +545,8 @@
             grid.innerHTML = '';
 
             const filtered = catalogData.filter(item => {
-                const matchesBrand = activeBrand === 'Todos' || item.brand === activeBrand;
+                // Al escribir, el buscador busca en todo el catálogo aunque haya una marca seleccionada.
+                const matchesBrand = Boolean(searchVal) || activeBrand === 'Todos' || item.brand === activeBrand;
                 return matchesBrand && fuzzySearchMatch(item, searchVal);
             });
 
