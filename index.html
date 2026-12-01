@@ -494,18 +494,53 @@
             return 4;
         }
 
+        // Busqueda tolerante: ignora mayusculas, acentos y errores tipograficos pequeños.
+        function normalizeSearchText(value) {
+            return String(value || '')
+                .normalize('NFD')
+                .replace(/[\\u0300-\\u036f]/g, '')
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, ' ')
+                .trim();
+        }
+
+        function editDistanceAtMostOne(a, b) {
+            if (Math.abs(a.length - b.length) > 1) return false;
+            let i = 0, j = 0, edits = 0;
+            while (i < a.length && j < b.length) {
+                if (a[i] === b[j]) { i++; j++; continue; }
+                if (++edits > 1) return false;
+                if (a.length > b.length) i++;
+                else if (b.length > a.length) j++;
+                else { i++; j++; }
+            }
+            if (i < a.length || j < b.length) edits++;
+            return edits <= 1;
+        }
+
+        function fuzzySearchMatch(item, query) {
+            const haystack = normalizeSearchText([item.model, item.brand, item.quality].join(' '));
+            const queryText = normalizeSearchText(query);
+            if (!queryText) return true;
+            if (haystack.includes(queryText)) return true;
+
+            const words = haystack.split(/\\s+/).filter(Boolean);
+            const queryWords = queryText.split(/\\s+/).filter(Boolean);
+            return queryWords.every(term => words.some(word =>
+                word.includes(term) ||
+                (term.length >= 4 && word.length >= 4 && editDistanceAtMostOne(term, word))
+            ));
+        }
+
         function renderCatalog() {
             const grid = document.getElementById('catalog-grid');
             const emptyState = document.getElementById('empty-state');
-            const searchVal = document.getElementById('search-input').value.toLowerCase().trim();
+            const searchVal = document.getElementById('search-input').value.trim();
             grid.innerHTML = '';
 
             const filtered = catalogData.filter(item => {
                 const matchesBrand = activeBrand === 'Todos' || item.brand === activeBrand;
-                const matchesSearch = item.model.toLowerCase().includes(searchVal) ||
-                                      item.brand.toLowerCase().includes(searchVal) ||
-                                      item.quality.toLowerCase().includes(searchVal);
-                return matchesBrand && matchesSearch;
+                return matchesBrand && fuzzySearchMatch(item, searchVal);
             });
 
             // Agrupar por modelo para que, si hay varias calidades registradas en el futuro,
