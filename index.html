@@ -519,23 +519,31 @@
         }
 
         function fuzzySearchMatch(item, query) {
-            // Buscar en todos los identificadores del repuesto, no solo en el nombre visible.
+            // Busca por términos independientes en marca, familia y modelo.
+            // Así "Tecno Spark", "Spark Tecno" y "Tecno   Spark" devuelven lo mismo.
             const haystack = normalizeSearchText([
-                item.brand, item.model, item.quality, item.sourceDescription, item.groupKey
+                item.brand || '',
+                item.model || '',
+                item.quality || '',
+                item.sourceDescription || '',
+                item.groupKey || ''
             ].join(' '));
             const queryText = normalizeSearchText(query);
             if (!queryText) return true;
 
-            const words = [...new Set(haystack.split(/\s+/).filter(Boolean))];
-            const queryWords = queryText.split(/\s+/).filter(Boolean);
+            const queryWords = [...new Set(queryText.split(/\s+/).filter(Boolean))];
+            const modelWords = haystack.split(/\s+/).filter(Boolean);
 
-            // Cada palabra puede coincidir con un campo distinto: "Infinix" + "Hot".
-            return queryWords.every(term => words.some(word =>
-                word === term ||
-                word.startsWith(term) ||
-                word.includes(term) ||
-                (term.length >= 4 && word.length >= 4 && editDistanceAtMostOne(term, word))
-            ));
+            return queryWords.every(term => {
+                // Coincidencia directa en cualquier parte del texto normalizado.
+                if (haystack.includes(term)) return true;
+                // Coincidencia por palabra: admite términos incompletos y un pequeño typo.
+                return modelWords.some(word =>
+                    word.startsWith(term) ||
+                    word.includes(term) ||
+                    (term.length >= 4 && word.length >= 4 && editDistanceAtMostOne(term, word))
+                );
+            });
         }
 
         function renderCatalog() {
