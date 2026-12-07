@@ -838,7 +838,7 @@
           installButton.disabled = true;
         });
         if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-          window.addEventListener('load', () => navigator.serviceWorker.register('./service-worker.js').catch(error => console.warn('No se pudo registrar el modo app:', error)));
+          window.addEventListener('load', () => navigator.serviceWorker.register('./service-worker.js').then(registration => registration.update()).catch(error => console.warn('No se pudo actualizar el modo app:', error)));
         }
       })();
     </script>
