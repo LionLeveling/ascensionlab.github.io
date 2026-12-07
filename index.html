@@ -519,30 +519,25 @@
         }
 
         function fuzzySearchMatch(item, query) {
-            // Busca por términos independientes en marca, familia y modelo.
-            // Así "Tecno Spark", "Spark Tecno" y "Tecno   Spark" devuelven lo mismo.
-            const haystack = normalizeSearchText([
-                item.brand || '',
-                item.model || '',
-                item.quality || '',
-                item.sourceDescription || '',
-                item.groupKey || ''
-            ].join(' '));
-            const queryText = normalizeSearchText(query);
-            if (!queryText) return true;
+            // Índice unificado: marca, modelo, calidad y descripciones del proveedor.
+            // Se normaliza todo antes de comparar para que acentos, guiones y mayúsculas no afecten.
+            const text = normalizeSearchText([
+                item.brand,
+                item.model,
+                item.quality,
+                item.sourceDescription,
+                item.groupKey
+            ].filter(Boolean).join(' '));
+            const terms = [...new Set(normalizeSearchText(query).split(/\s+/).filter(Boolean))];
+            if (!terms.length) return true;
 
-            const queryWords = [...new Set(queryText.split(/\s+/).filter(Boolean))];
-            const modelWords = haystack.split(/\s+/).filter(Boolean);
+            const words = text.split(' ').filter(Boolean);
 
-            return queryWords.every(term => {
-                // Coincidencia directa en cualquier parte del texto normalizado.
-                if (haystack.includes(term)) return true;
-                // Coincidencia por palabra: admite términos incompletos y un pequeño typo.
-                return modelWords.some(word =>
-                    word.startsWith(term) ||
-                    word.includes(term) ||
-                    (term.length >= 4 && word.length >= 4 && editDistanceAtMostOne(term, word))
-                );
+            // Todos los términos deben estar presentes, pero pueden aparecer en cualquier orden
+            // y en cualquier campo. Se aceptan fragmentos mientras el usuario sigue escribiendo.
+            return terms.every(term => {
+                if (text.includes(term)) return true;
+                return words.some(word => word.startsWith(term) || word.includes(term));
             });
         }
 
