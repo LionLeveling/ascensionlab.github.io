@@ -498,10 +498,12 @@
         function normalizeSearchText(value) {
             return String(value || '')
                 .normalize('NFD')
-                .replace(/[\\u0300-\\u036f]/g, '')
+                // Quita únicamente marcas diacríticas (acentos); no elimina letras ni números.
+                .replace(/[\u0300-\u036f]/g, '')
                 .toLowerCase()
                 .replace(/[^a-z0-9]+/g, ' ')
-                .trim();
+                .trim()
+                .replace(/\s+/g, ' ');
         }
 
         function editDistanceAtMostOne(a, b) {
