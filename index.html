@@ -793,14 +793,19 @@
     </script>
 
     <script>
-      // Instalación PWA: diálogo nativo en navegadores compatibles e instrucciones claras en móviles.
+      // Instalación PWA: Android abre el instalador nativo; iPhone muestra los pasos de Safari.
       (() => {
         let installPrompt = null;
         const installButton = document.getElementById('install-app-button');
         if (!installButton) return;
 
-        const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.MSStream;
-        const isStandalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+        const userAgent = navigator.userAgent || '';
+        const isIOS = /iphone|ipad|ipod/i.test(userAgent) ||
+          (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        const isAndroid = /android/i.test(userAgent) ||
+          (navigator.userAgentData && /android/i.test(navigator.userAgentData.platform || ''));
+        const isStandalone = window.matchMedia('(display-mode: standalone)').matches ||
+          navigator.standalone === true;
 
         const showInstalled = () => {
           installButton.innerHTML = '<i class="fa-solid fa-check"></i><span>App instalada</span>';
@@ -820,7 +825,7 @@
         installButton.addEventListener('click', async () => {
           if (isStandalone) return;
 
-          if (installPrompt) {
+          if (isAndroid && installPrompt) {
             installPrompt.prompt();
             const choice = await installPrompt.userChoice;
             if (choice && choice.outcome === 'accepted') {
@@ -831,10 +836,16 @@
           }
 
           if (isIOS) {
-            alert('Para instalar ASCENSUM LAB en tu iPhone/iPad:\n1. Abre esta página en Safari.\n2. Pulsa Compartir.\n3. Elige “Agregar a pantalla de inicio”.');
-          } else {
-            alert('Para instalar ASCENSUM LAB en Android o PC:\n1. Abre la página directamente en Chrome o Edge (no desde el navegador interno de WhatsApp u otra app).\n2. Abre el menú ⋮ del navegador.\n3. Elige “Instalar aplicación” o “Agregar a pantalla de inicio”.\n\nSi no aparece esa opción, actualiza la página y vuelve a intentarlo.');
+            alert('Para instalar ASCENSUM LAB en tu iPhone/iPad:\\n1. Abre esta página en Safari.\\n2. Pulsa Compartir.\\n3. Elige “Agregar a pantalla de inicio”.');
+            return;
           }
+
+          if (isAndroid) {
+            alert('No se pudo abrir el instalador automático. Abre ASCENSUM LAB directamente en Chrome, pulsa el menú ⋮ y selecciona “Instalar aplicación” o “Agregar a pantalla de inicio”. Si no aparece, actualiza la página y vuelve a intentarlo.');
+            return;
+          }
+
+          alert('Para instalar ASCENSUM LAB, abre esta página en Chrome o Edge y selecciona “Instalar aplicación” en el menú del navegador.');
         });
 
         window.addEventListener('appinstalled', showInstalled);
